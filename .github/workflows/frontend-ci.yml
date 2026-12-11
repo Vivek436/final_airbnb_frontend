@@ -1,5 +1,5 @@
 
-name: airbnb-frontend
+name: Airbnb Frontend CI/CD
 
 on:
   push:
@@ -11,7 +11,8 @@ on:
       - main
 
 jobs:
-  build:
+  CI:
+    name: Continuous Integration
     runs-on: ubuntu-latest
 
     defaults:
@@ -38,10 +39,38 @@ jobs:
       - name: Build Project
         run: npm run build
 
+  CD:
+    name: Continuous Deployment
+    needs: CI
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: ./frontend
+
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Install Vercel CLI
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: npm install -g vercel
 
+      - name: Pull Vercel Configuration
+        run: vercel pull --yes --environment=production
+
+      - name: Build Vercel Project
+        run: vercel build --prod
+
       - name: Deploy to Vercel
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: vercel --prod --yes --token=${{ secrets.VERCEL_TOKEN }} --name final-airbnb-frontend
+        run: vercel deploy --prebuilt --prod
